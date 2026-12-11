@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AVENZA Delivery</string>
-    <string name="ready_status">Android app is ready.</string>
+    <string name="app_subtitle">تحویل و کنترل قطعات انبار</string>
+    <string name="load_order">بارگذاری فایل سفارش</string>
+    <string name="scan">اسکن قطعه</string>
+    <string name="export">ذخیره رسید تحویل</string>
+    <string name="continue_order">ادامه سفارش بارگذاری‌شده</string>
+    <string name="empty_order">برای شروع، فایل HTML یا ZIP خروجی AVENZA ERP را بارگذاری کنید.</string>
 </resources>
