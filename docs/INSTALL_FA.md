@@ -2,7 +2,7 @@
 
 ## دریافت APK
 
-پس از اجرای موفق workflow با نام **AVENZA Delivery Android Build**، در صفحه اجرای workflow بخش **Artifacts**، فایل **AVENZA-Delivery-APK** را دریافت کنید. APK داخل artifact در مسیر `app/build/outputs/apk/debug/app-debug.apk` قرار دارد. APK نسخه debug است و برای نصب به کلید امضای اختصاصی نیاز ندارد.
+پس از اجرای موفق workflow با نام **AVENZA Delivery Android Build**، در صفحه اجرای workflow بخش **Artifacts**، فایل **AVENZA-Delivery-APK** را دریافت کنید؛ APK داخل فایل artifact با نام `app-debug.apk` است و در runner از مسیر `app/build/outputs/apk/debug/app-debug.apk` بارگذاری می‌شود. APK نسخه debug است و برای نصب به کلید امضای اختصاصی نیاز ندارد.
 
 ## راه‌اندازی سفارش
 
