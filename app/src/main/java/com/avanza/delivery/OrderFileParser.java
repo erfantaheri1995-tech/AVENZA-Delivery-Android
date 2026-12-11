@@ -59,7 +59,12 @@ public final class OrderFileParser {
         } catch (IllegalArgumentException ex) {
             throw new IOException("ساختار فایل ZIP معتبر نیست.", ex);
         }
-        candidates.sort(Comparator.comparingInt(candidate -> candidateRank(candidate.name)));
+        Collections.sort(candidates, new Comparator<HtmlCandidate>() {
+            @Override
+            public int compare(HtmlCandidate first, HtmlCandidate second) {
+                return Integer.compare(candidateRank(first.name), candidateRank(second.name));
+            }
+        });
         if (candidates.isEmpty()) throw new IOException("هیچ فایل HTML سفارش معتبری در ZIP پیدا نشد.");
         return candidates;
     }
