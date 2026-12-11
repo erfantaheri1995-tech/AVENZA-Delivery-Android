@@ -19,6 +19,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.annotation.OptIn;
 import androidx.camera.core.CameraSelector;
 import androidx.camera.core.ExperimentalGetImage;
 import androidx.camera.core.ImageAnalysis;
@@ -39,6 +40,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+@OptIn(markerClass = ExperimentalGetImage.class)
 public final class ScannerActivity extends AppCompatActivity {
     public static final String EXTRA_RAW_QR = "com.avanza.delivery.RAW_QR";
     private final ExecutorService cameraExecutor = Executors.newSingleThreadExecutor();
@@ -144,7 +146,6 @@ public final class ScannerActivity extends AppCompatActivity {
         }, ContextCompat.getMainExecutor(this));
     }
 
-    @ExperimentalGetImage
     private void analyze(ImageProxy proxy) {
         if (resultSent.get()) {
             proxy.close();
