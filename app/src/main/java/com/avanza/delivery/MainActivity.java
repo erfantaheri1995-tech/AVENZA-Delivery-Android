@@ -39,6 +39,8 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
     private Button scanButton;
     private Button exportButton;
     private String pendingReceipt;
+    private boolean orderReady;
+    private boolean scanSessionActive;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,7 +67,25 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
         scannerLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                 String raw = result.getData().getStringExtra(ScannerActivity.EXTRA_RAW_QR);
-                if (raw != null && webView != null) webView.deliverQr(raw);
+                if (raw != null && webView != null && scanSessionActive) {
+                    webView.deliverQr(raw, outcome -> {
+                        if (!scanSessionActive || isFinishing()) return;
+                        if ("\\"complete\\"".equals(outcome)) {
+                            stopScanSession();
+                            status.setText("تمام قطعات سفارش تحویل شده‌اند.");
+                            return;
+                        }
+                        scanButton.postDelayed(() -> {
+                            if (scanSessionActive && !isFinishing()) {
+                                scannerLauncher.launch(new Intent(this, ScannerActivity.class));
+                            }
+                        }, 350);
+                    });
+                } else {
+                    stopScanSession();
+                }
+            } else {
+                stopScanSession();
             }
         });
     }
@@ -103,7 +123,14 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
         scanButton = new Button(this);
         scanButton.setText(getString(com.avanza.delivery.R.string.scan));
         scanButton.setEnabled(false);
-        scanButton.setOnClickListener(v -> scannerLauncher.launch(new Intent(this, ScannerActivity.class)));
+        scanButton.setText("شروع اسکن پیوسته");
+        scanButton.setOnClickListener(v -> {
+            if (scanSessionActive) {
+                stopScanSession();
+            } else if (orderReady) {
+                startScanSession();
+            }
+        });
         exportButton = new Button(this);
         exportButton.setText(getString(com.avanza.delivery.R.string.export));
         exportButton.setEnabled(false);
@@ -164,9 +191,12 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
         try (FileOutputStream output = openFileOutput(ORDER_FILE, MODE_PRIVATE)) {
             output.write(candidate.html.getBytes(StandardCharsets.UTF_8));
             getPreferences(MODE_PRIVATE).edit().putString(ORDER_NAME, candidate.name).apply();
-            status.setText("سفارش بارگذاری شد: " + candidate.name);
-            scanButton.setEnabled(true);
-            exportButton.setEnabled(true);
+            orderReady = false;
+            scanSessionActive = false;
+            scanButton.setText("شروع اسکن پیوسته");
+            scanButton.setEnabled(false);
+            exportButton.setEnabled(false);
+            status.setText("فایل انتخاب شد؛ در حال بررسی ساختار سفارش...");
             webView.loadOrderHtml(candidate.html);
         } catch (Exception exception) {
             showError("ذخیره فایل سفارش ناموفق بود.");
@@ -185,16 +215,66 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
                     html = new String(output.toByteArray(), StandardCharsets.UTF_8);
                 }
                 runOnUiThread(() -> {
-                    status.setText("سفارش بارگذاری‌شده: "
-                            + getPreferences(MODE_PRIVATE).getString(ORDER_NAME, "AVENZA"));
-                    scanButton.setEnabled(true);
-                    exportButton.setEnabled(true);
+                    orderReady = false;
+                    scanSessionActive = false;
+                    scanButton.setText("شروع اسکن پیوسته");
+                    scanButton.setEnabled(false);
+                    exportButton.setEnabled(false);
+                    status.setText("سفارش ذخیره‌شده؛ در حال بررسی ساختار...");
                     webView.loadOrderHtml(html);
                 });
             } catch (Exception exception) {
                 runOnUiThread(() -> showError("فایل سفارش ذخیره‌شده قابل خواندن نیست."));
             }
         });
+    }
+
+    @Override
+    public void onOrderReady(String validationJson) {
+        runOnUiThread(() -> {
+            try {
+                JSONObject report = new JSONObject(validationJson);
+                boolean valid = report.optBoolean("valid", false);
+                int total = report.optInt("total", 0);
+                orderReady = valid;
+                scanSessionActive = false;
+                scanButton.setText("شروع اسکن پیوسته");
+                scanButton.setEnabled(valid);
+                exportButton.setEnabled(valid);
+                if (valid) {
+                    status.setText("سفارش معتبر بارگذاری شد؛ " + total + " قطعه آماده بررسی است.");
+                    status.setTextColor(Color.rgb(27, 119, 68));
+                } else {
+                    org.json.JSONArray missing = report.optJSONArray("missing");
+                    String details = missing == null ? "ساختار فایل قابل تشخیص نیست." : missing.join("، ");
+                    status.setText("این فایل خروجی معتبر AVENZA نیست: " + details
+                            + " | فایل HTML اصلی سفارش را انتخاب کنید.");
+                    status.setTextColor(Color.rgb(174, 45, 45));
+                }
+            } catch (Exception exception) {
+                orderReady = false;
+                scanSessionActive = false;
+                scanButton.setEnabled(false);
+                exportButton.setEnabled(false);
+                status.setText("اعتبارسنجی فایل سفارش ناموفق بود؛ فایل HTML اصلی ERP را انتخاب کنید.");
+                status.setTextColor(Color.rgb(174, 45, 45));
+            }
+        });
+    }
+
+    private void startScanSession() {
+        if (!orderReady || scanSessionActive) return;
+        scanSessionActive = true;
+        scanButton.setText("در حال اسکن؛ برای توقف به اسکنر برگردید");
+        scannerLauncher.launch(new Intent(this, ScannerActivity.class));
+    }
+
+    private void stopScanSession() {
+        scanSessionActive = false;
+        if (scanButton != null) {
+            scanButton.setText("شروع اسکن پیوسته");
+            scanButton.setEnabled(orderReady);
+        }
     }
 
     @Override
@@ -296,6 +376,7 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
 
     @Override
     protected void onDestroy() {
+        scanSessionActive = false;
         if (webView != null) {
             webView.removeJavascriptInterface("AndroidDeliveryBridge");
             webView.destroy();
