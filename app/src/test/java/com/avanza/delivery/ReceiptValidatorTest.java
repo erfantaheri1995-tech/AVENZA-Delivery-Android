@@ -30,21 +30,21 @@ public class ReceiptValidatorTest {
     @Test
     public void rejectsReceiptWithInconsistentCounters() {
         String inconsistent = receipt(3, 1, "Neda", "data:image/png;base64,abc")
-                .replace("\\"remaining\\":2", "\\"remaining\\":0");
+                .replace("\"remaining\":2", "\"remaining\":0");
         assertFalse(ReceiptValidator.validate(inconsistent).valid);
     }
 
     @Test
     public void rejectsReceiptMissingOrderFingerprint() {
         String incomplete = receipt(1, 1, "Neda", "data:image/png;base64,abc")
-                .replace("\\"order_fingerprint\\":\\"fp\\",", "");
+                .replace("\"order_fingerprint\":\"fp\",", "");
         assertFalse(ReceiptValidator.validate(incomplete).valid);
     }
 
     @Test
     public void rejectsDeliveredItemWithoutScanMetadata() {
         String incomplete = receipt(1, 1, "Neda", "data:image/png;base64,abc")
-                .replace("\\"scan\\":{\\"at\\":\\"2026-01-01T10:00:00Z\\",\\"method\\":\\"android-mlkit\\"}", "");
+                .replace("\"scan\":{\"at\":\"2026-01-01T10:00:00Z\",\"method\":\"android-mlkit\"}", "");
         assertFalse(ReceiptValidator.validate(incomplete).valid);
     }
 
