@@ -79,7 +79,7 @@ public final class DeliveryWebView extends WebView {
                 + "try{if(typeof META==='undefined'||!META)missing.push('META');}catch(e){missing.push('META');}"
                 + "if(!Array.isArray(ITEMS))missing.push('ITEMS');"
                 + "['processScan','findCode','renderItems','updateStats','receiptObject','exportReceipt','saveLocal'].forEach(function(name){"
-                + "if(typeof window[name]!=='function'&&typeof eval(name)!=='function')missing.push(name);});"
+                + "if(typeof window[name]!=='function')missing.push(name);});"
                 + "var itemCount=Array.isArray(ITEMS)?ITEMS.length:0;"
                 + "if(itemCount===0)missing.push('ITEMS خالی است');"
                 + "var itemFields=['id','qr','title','size','frame','color','thick','dual','seq','qty','sheet','already_delivered','previous_scan'];"
