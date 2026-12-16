@@ -70,7 +70,7 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
                 if (raw != null && webView != null && scanSessionActive) {
                     webView.deliverQr(raw, outcome -> {
                         if (!scanSessionActive || isFinishing()) return;
-                        if ("\\"complete\\"".equals(outcome)) {
+                        if (outcome != null && outcome.contains("complete")) {
                             stopScanSession();
                             status.setText("تمام قطعات سفارش تحویل شده‌اند.");
                             return;
