@@ -18,7 +18,7 @@ public final class DeliveryJsBridge {
     @JavascriptInterface
     public void orderReady(String validationJson) {
         if (validationJson == null || validationJson.length() > 16_384) {
-            host.onOrderReady("{\\"valid\\":false,\\"total\\":0,\\"missing\\":[\\"گزارش اعتبارسنجی نامعتبر است\\"]}");
+            host.onOrderReady("{\"valid\":false,\"total\":0,\"missing\":[\"گزارش اعتبارسنجی نامعتبر است\"]}");
             return;
         }
         host.onOrderReady(validationJson);
