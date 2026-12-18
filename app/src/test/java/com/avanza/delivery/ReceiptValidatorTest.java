@@ -46,7 +46,7 @@ public class ReceiptValidatorTest {
     @Test
     public void rejectsDeliveredItemWithoutScanMetadata() {
         String incomplete = receipt(1, 1, "Neda", SIGNATURE)
-                .replace("\"scan\":{\"at\":\"2026-01-01T10:00:00Z\",\"method\":\"android-mlkit\"}", "");
+                .replace("\"scan\":{\"at\":\"2026-01-01T10:00:00Z\",\"method\":\"android-mlkit\"}", "\"scan\":null");
         assertFalse(ReceiptValidator.validate(incomplete).valid);
     }
 
@@ -73,6 +73,13 @@ public class ReceiptValidatorTest {
         ReceiptValidator.Validation result = ReceiptValidator.validate(previous);
         assertTrue(result.valid);
         assertFalse(result.partial);
+    }
+
+    @Test
+    public void rejectsMismatchedItemQr() {
+        String mismatched = receipt(1, 1, "Neda", SIGNATURE)
+                .replace("\"qr\":\"P-1\"", "\"qr\":\"OTHER\"");
+        assertFalse(ReceiptValidator.validate(mismatched).valid);
     }
 
     @Test
