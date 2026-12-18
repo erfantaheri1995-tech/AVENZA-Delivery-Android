@@ -360,13 +360,13 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
         String qty = piece.optString("qty");
         if (!seq.isEmpty() || !qty.isEmpty()) appendDetail(text, "شماره قطعه", seq + " از " + qty);
         appendDetail(text, "شماره ورق", piece.optString("sheet"));
-        text.append("\\nکد QR خوانده‌شده:\\n").append(raw);
+        text.append("\nکد QR خوانده‌شده:\n").append(raw);
         return text.toString();
     }
 
     private void appendDetail(StringBuilder text, String label, String value) {
         if (value == null || value.trim().isEmpty()) return;
-        if (text.length() > 0) text.append('\\n');
+        if (text.length() > 0) text.append('\n');
         text.append(label).append(": ").append(value.trim());
     }
 
