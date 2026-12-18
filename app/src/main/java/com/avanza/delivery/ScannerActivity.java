@@ -94,7 +94,7 @@ public final class ScannerActivity extends AppCompatActivity {
         status.setText("اسکنر گوگل باز می‌شود؛ QR را مقابل دوربین بگیرید.");
         try {
             Task<Barcode> task = scanner.startScan();
-            task.addOnSuccessListener(this, barcode -> {
+            task.addOnSuccessListener(barcode -> {
                 scanStarted = false;
                 String raw = barcode == null ? null : barcode.getRawValue();
                 if (raw == null || raw.trim().isEmpty()) {
@@ -106,14 +106,14 @@ public final class ScannerActivity extends AppCompatActivity {
                 }
                 onQrFound(raw);
             });
-            task.addOnCanceledListener(this, () -> {
+            task.addOnCanceledListener(() -> {
                 scanStarted = false;
                 if (!resultSent) {
                     setResult(RESULT_CANCELED);
                     finish();
                 }
             });
-            task.addOnFailureListener(this, error -> {
+            task.addOnFailureListener(error -> {
                 scanStarted = false;
                 showScannerError("اسکنر گوگل اجرا نشد. اتصال و به‌روز بودن Google Play services را بررسی کنید.");
             });
