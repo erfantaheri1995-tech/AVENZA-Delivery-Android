@@ -37,7 +37,7 @@ public class ReceiptValidatorTest {
     @Test
     public void rejectsReceiptMissingOrderFingerprint() {
         String incomplete = receipt(1, 1, "Neda", "data:image/png;base64,abc")
-                .replace("\"order_fingerprint\":\"fp\",", "");
+                .replace("\"order_fingerprint\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",", "");
         assertFalse(ReceiptValidator.validate(incomplete).valid);
     }
 
@@ -55,14 +55,28 @@ public class ReceiptValidatorTest {
     }
 
     private String receipt(int total, int delivered, String recipient, String signature) {
+        StringBuilder items = new StringBuilder("[");
+        for (int i = 0; i < total; i++) {
+            if (i > 0) items.append(",");
+            String id = "P-" + (i + 1);
+            boolean isDelivered = i < delivered;
+            items.append("{\"id\":\"").append(id).append("\",\"qr\":\"").append(id)
+                    .append("\",\"delivered\":").append(isDelivered);
+            if (isDelivered) {
+                items.append(",\"scan\":{\"at\":\"2026-01-01T10:00:00Z\",\"method\":\"android-mlkit\"}");
+            } else {
+                items.append(",\"scan\":null");
+            }
+            items.append("}");
+        }
+        items.append("]");
         return "{\"schema\":\"cutflow.delivery.v2\",\"receipt_id\":\"R-1\","
-                + "\"order_fingerprint\":\"fp\",\"order\":{\"order_number\":\"ORD-2\"},"
+                + "\"order_fingerprint\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\","
+                + "\"order\":{\"order_no\":\"ORD-2\"},"
                 + "\"created_at\":\"2026-01-01T10:00:00Z\",\"updated_at\":\"2026-01-01T10:00:00Z\","
                 + "\"recipient\":\"" + recipient + "\",\"recipient_code\":\"E1\",\"note\":\"\","
                 + "\"total\":" + total + ",\"delivered\":" + delivered + ",\"remaining\":"
                 + (total - delivered) + ",\"complete\":" + (total == delivered)
-                + ",\"items\":[{\"id\":\"P-1\",\"qr\":\"payload\",\"delivered\":true,"
-                + "\"scan\":{\"at\":\"2026-01-01T10:00:00Z\",\"method\":\"android-mlkit\"}}],"
+                + ",\"items\":" + items + ","
                 + "\"signature_png\":\"" + signature + "\",\"device_saved\":true}";
     }
-}
