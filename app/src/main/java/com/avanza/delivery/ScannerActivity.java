@@ -3,6 +3,8 @@ package com.avanza.delivery;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.os.Bundle;
 import android.os.Build;
 import android.os.VibrationEffect;
@@ -48,6 +50,7 @@ public final class ScannerActivity extends AppCompatActivity {
     private PreviewView previewView;
     private TextView status;
     private BarcodeScanner scanner;
+    private ToneGenerator toneGenerator;
     private ActivityResultLauncher<String> permissionLauncher;
 
     @Override
@@ -174,7 +177,8 @@ public final class ScannerActivity extends AppCompatActivity {
 
     private void onQrFound(String rawValue) {
         runOnUiThread(() -> {
-            status.setText("QR خوانده شد؛ در حال بررسی سفارش...");
+            status.setText("QR خوانده شد؛ صدای تأیید پخش شد.");
+            playScanBeep();
             Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (vibrator != null && vibrator.hasVibrator()) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -188,9 +192,24 @@ public final class ScannerActivity extends AppCompatActivity {
         });
     }
 
+    private void playScanBeep() {
+        try {
+            if (toneGenerator == null) {
+                toneGenerator = new ToneGenerator(AudioManager.STREAM_MUSIC, 100);
+            }
+            toneGenerator.startTone(ToneGenerator.TONE_PROP_BEEP, 190);
+        } catch (RuntimeException ignored) {
+            // Haptics and the on-screen confirmation remain available if audio is unavailable.
+        }
+    }
+
     @Override
     protected void onDestroy() {
         if (scanner != null) scanner.close();
+        if (toneGenerator != null) {
+            toneGenerator.release();
+            toneGenerator = null;
+        }
         cameraExecutor.shutdown();
         super.onDestroy();
     }
