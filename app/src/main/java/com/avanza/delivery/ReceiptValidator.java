@@ -68,8 +68,12 @@ public final class ReceiptValidator {
                 if (item.optBoolean("delivered", false)) {
                     actualDelivered++;
                     JSONObject scan = item.optJSONObject("scan");
-                    if (scan == null || scan.optString("at").trim().isEmpty()
-                            || scan.optString("method").trim().isEmpty()) {
+                    String scanMethod = scan == null ? "" : scan.optString("method").trim();
+                    String scannedAt = scan == null ? "" : scan.optString("at").trim();
+                    // ERP may mark a previously delivered item when the historic receipt
+                    // timestamp is unavailable; its explicit method is "previous-receipt".
+                    if (scan == null || scanMethod.isEmpty()
+                            || (scannedAt.isEmpty() && !"previous-receipt".equals(scanMethod))) {
                         return Validation.invalid("اطلاعات زمان یا روش اسکن قطعه شماره "
                                 + (index + 1) + " ثبت نشده است.");
                     }
