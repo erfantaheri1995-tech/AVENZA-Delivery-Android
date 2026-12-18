@@ -17,6 +17,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -39,6 +40,7 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
     private Button scanButton;
     private Button exportButton;
     private String pendingReceipt;
+    private String pendingRawQr;
     private boolean orderReady;
     private boolean scanSessionActive;
 
@@ -68,18 +70,16 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
             if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                 String raw = result.getData().getStringExtra(ScannerActivity.EXTRA_RAW_QR);
                 if (raw != null && webView != null && scanSessionActive) {
-                    webView.deliverQr(raw, outcome -> {
-                        if (!scanSessionActive || isFinishing()) return;
-                        if (outcome != null && outcome.contains("complete")) {
-                            stopScanSession();
-                            status.setText("تمام قطعات سفارش تحویل شده‌اند.");
-                            return;
+                    status.setText("QR خوانده شد؛ مشخصات قطعه در حال بررسی است...");
+                    webView.previewQr(raw, previewJson -> {
+                        if (!scanSessionActive || isFinishing() || isDestroyed()) return;
+                        try {
+                            JSONObject preview = parseJavascriptObject(previewJson);
+                            showScannedPieceConfirmation(raw, preview);
+                        } catch (Exception exception) {
+                            onScanFeedback("نتیجهٔ خواندن QR قابل نمایش نیست؛ دوباره اسکن کنید.", false);
+                            launchNextScanner();
                         }
-                        scanButton.postDelayed(() -> {
-                            if (scanSessionActive && !isFinishing()) {
-                                scannerLauncher.launch(new Intent(this, ScannerActivity.class));
-                            }
-                        }, 350);
                     });
                 } else {
                     stopScanSession();
@@ -193,6 +193,7 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
             getPreferences(MODE_PRIVATE).edit().putString(ORDER_NAME, candidate.name).apply();
             orderReady = false;
             scanSessionActive = false;
+            pendingRawQr = null;
             scanButton.setText("شروع اسکن پیوسته");
             scanButton.setEnabled(false);
             exportButton.setEnabled(false);
@@ -217,6 +218,7 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
                 runOnUiThread(() -> {
                     orderReady = false;
                     scanSessionActive = false;
+                    pendingRawQr = null;
                     scanButton.setText("شروع اسکن پیوسته");
                     scanButton.setEnabled(false);
                     exportButton.setEnabled(false);
@@ -265,16 +267,147 @@ public final class MainActivity extends AppCompatActivity implements DeliveryJsB
     private void startScanSession() {
         if (!orderReady || scanSessionActive) return;
         scanSessionActive = true;
-        scanButton.setText("در حال اسکن؛ برای توقف به اسکنر برگردید");
+        launchNextScanner();
+    }
+
+    private void launchNextScanner() {
+        if (!scanSessionActive || isFinishing() || isDestroyed()) return;
+        pendingRawQr = null;
+        scanButton.setText("اسکن پیوسته فعال است");
+        status.setText("آمادهٔ اسکن قطعهٔ بعدی؛ QR را داخل قاب دوربین قرار دهید.");
         scannerLauncher.launch(new Intent(this, ScannerActivity.class));
     }
 
     private void stopScanSession() {
         scanSessionActive = false;
+        pendingRawQr = null;
         if (scanButton != null) {
             scanButton.setText("شروع اسکن پیوسته");
             scanButton.setEnabled(orderReady);
         }
+        if (status != null) {
+            status.setText("اسکن متوقف شد. برای ادامه، «شروع اسکن پیوسته» را بزنید.");
+            status.setTextColor(Color.rgb(82, 98, 117));
+        }
+    }
+
+    private JSONObject parseJavascriptObject(String value) throws Exception {
+        if (value == null || value.trim().isEmpty() || "null".equals(value)) {
+            throw new IllegalArgumentException("پاسخ خالی از WebView");
+        }
+        Object decoded = new JSONTokener(value).nextValue();
+        if (decoded instanceof JSONObject) return (JSONObject) decoded;
+        if (decoded instanceof String) return new JSONObject((String) decoded);
+        throw new IllegalArgumentException("پاسخ WebView از نوع JSON نیست");
+    }
+
+    private String parseJavascriptString(String value) {
+        if (value == null || value.trim().isEmpty() || "null".equals(value)) return "";
+        try {
+            Object decoded = new JSONTokener(value).nextValue();
+            return decoded == null ? "" : decoded.toString();
+        } catch (Exception ignored) {
+            return value.replace("\\\"", "").trim();
+        }
+    }
+
+    private void showScannedPieceConfirmation(String raw, JSONObject piece) {
+        pendingRawQr = raw;
+        if (!piece.optBoolean("found", false)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("QR در این سفارش پیدا نشد")
+                    .setMessage("کد خوانده شد، اما با هیچ قطعه‌ای از سفارش فعلی تطبیق ندارد.\n\nکد خوانده‌شده:\n" + raw)
+                    .setPositiveButton("اسکن مجدد", (dialog, which) -> launchNextScanner())
+                    .setNegativeButton("توقف", (dialog, which) -> stopScanSession())
+                    .setOnCancelListener(dialog -> launchNextScanner())
+                    .show();
+            status.setText("QR خوانده شد، اما در فهرست سفارش پیدا نشد.");
+            return;
+        }
+
+        String details = pieceDetails(piece, raw);
+        if (piece.optBoolean("alreadyDelivered", false)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("این قطعه قبلاً تحویل شده است")
+                    .setMessage(details + "\n\nاین قطعه دوباره ثبت نمی‌شود.")
+                    .setPositiveButton("رفتن به قطعهٔ بعدی", (dialog, which) -> launchNextScanner())
+                    .setNegativeButton("توقف", (dialog, which) -> stopScanSession())
+                    .setOnCancelListener(dialog -> launchNextScanner())
+                    .show();
+            status.setText("قطعه قبلاً تحویل شده؛ منتظر انتخاب شما هستم.");
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("تأیید قطعهٔ شناسایی‌شده")
+                .setMessage(details + "\n\nآیا این قطعه را تأیید و در فهرست تیک بزنم؟")
+                .setPositiveButton("تأیید و ثبت تیک", (dialog, which) -> confirmScannedPiece(piece))
+                .setNegativeButton("اسکن مجدد", (dialog, which) -> launchNextScanner())
+                .setNeutralButton("توقف", (dialog, which) -> stopScanSession())
+                .setOnCancelListener(dialog -> launchNextScanner())
+                .show();
+        status.setText("قطعه شناسایی شد؛ برای ثبت، تأیید شما لازم است.");
+    }
+
+    private String pieceDetails(JSONObject piece, String raw) {
+        StringBuilder text = new StringBuilder();
+        appendDetail(text, "نام قطعه", piece.optString("title"));
+        appendDetail(text, "ابعاد", piece.optString("size") + " میلی‌متر");
+        appendDetail(text, "کد قاب", piece.optString("frame"));
+        appendDetail(text, "رنگ", piece.optString("color"));
+        appendDetail(text, "ضخامت", piece.optString("thick"));
+        String seq = piece.optString("seq");
+        String qty = piece.optString("qty");
+        if (!seq.isEmpty() || !qty.isEmpty()) appendDetail(text, "شماره قطعه", seq + " از " + qty);
+        appendDetail(text, "شماره ورق", piece.optString("sheet"));
+        text.append("\\nکد QR خوانده‌شده:\\n").append(raw);
+        return text.toString();
+    }
+
+    private void appendDetail(StringBuilder text, String label, String value) {
+        if (value == null || value.trim().isEmpty()) return;
+        if (text.length() > 0) text.append('\\n');
+        text.append(label).append(": ").append(value.trim());
+    }
+
+    private void confirmScannedPiece(JSONObject piece) {
+        final String raw = pendingRawQr;
+        if (raw == null || raw.trim().isEmpty() || !scanSessionActive || webView == null) {
+            onScanFeedback("جلسهٔ اسکن فعال نیست؛ دوباره اسکن را شروع کنید.", false);
+            stopScanSession();
+            return;
+        }
+        status.setText("در حال ثبت قطعه در فهرست سفارش...");
+        webView.deliverQr(raw, outcome -> {
+            if (!scanSessionActive || isFinishing() || isDestroyed()) return;
+            String result = parseJavascriptString(outcome);
+            if ("complete".equals(result)) {
+                stopScanSession();
+                status.setText("تمام قطعات سفارش تحویل شده‌اند.");
+                status.setTextColor(Color.rgb(27, 119, 68));
+                new AlertDialog.Builder(this)
+                        .setTitle("تحویل سفارش کامل شد")
+                        .setMessage("آخرین قطعه تأیید و ثبت شد. تمام قطعات این سفارش تیک خورده‌اند.")
+                        .setPositiveButton("باشه", null)
+                        .show();
+            } else if ("accepted".equals(result)) {
+                String title = piece.optString("title", "قطعه");
+                status.setText("✓ ثبت شد: " + title + " — اسکن قطعهٔ بعدی");
+                status.setTextColor(Color.rgb(27, 119, 68));
+                pendingRawQr = null;
+                launchNextScanner();
+            } else {
+                status.setText("ثبت قطعه انجام نشد؛ QR نامعتبر یا قبلاً ثبت شده است.");
+                status.setTextColor(Color.rgb(174, 45, 45));
+                new AlertDialog.Builder(this)
+                        .setTitle("قطعه ثبت نشد")
+                        .setMessage("وضعیت سفارش تغییر نکرد. دوباره اسکن کنید یا اسکن پیوسته را متوقف کنید.")
+                        .setPositiveButton("اسکن مجدد", (dialog, which) -> launchNextScanner())
+                        .setNegativeButton("توقف", (dialog, which) -> stopScanSession())
+                        .setOnCancelListener(dialog -> launchNextScanner())
+                        .show();
+            }
+        });
     }
 
     @Override
