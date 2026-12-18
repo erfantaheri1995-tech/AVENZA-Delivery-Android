@@ -6,12 +6,22 @@ public final class DeliveryJsBridge {
     public interface Host {
         void onReceiptRequested(String json);
         void onScanFeedback(String message, boolean success);
+        void onOrderReady(String validationJson);
     }
 
     private final Host host;
 
     DeliveryJsBridge(Host host) {
         this.host = host;
+    }
+
+    @JavascriptInterface
+    public void orderReady(String validationJson) {
+        if (validationJson == null || validationJson.length() > 16_384) {
+            host.onOrderReady("{\"valid\":false,\"total\":0,\"missing\":[\"گزارش اعتبارسنجی نامعتبر است\"]}");
+            return;
+        }
+        host.onOrderReady(validationJson);
     }
 
     @JavascriptInterface
