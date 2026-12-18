@@ -79,4 +79,30 @@ public class ReceiptValidatorTest {
                 + (total - delivered) + ",\"complete\":" + (total == delivered)
                 + ",\"items\":" + items + ","
                 + "\"signature_png\":\"" + signature + "\",\"device_saved\":true}";
+
+    @Test
+    public void rejectsReceiptWhenDeliveredCountDoesNotMatchItems() {
+        String inconsistent = receipt(2, 1, "Neda", "data:image/png;base64,abc")
+                .replace("\\"delivered\\":1", "\\"delivered\\":2");
+        assertFalse(ReceiptValidator.validate(inconsistent).valid);
     }
+
+    @Test
+    public void rejectsDuplicateItemIds() {
+        String duplicate = receipt(2, 2, "Neda", "data:image/png;base64,abc")
+                .replace("\\"id\\":\\"P-2\\",\\"qr\\":\\"P-2\\",",
+                         "\\"id\\":\\"P-1\\",\\"qr\\":\\"P-1\\",");
+        assertFalse(ReceiptValidator.validate(duplicate).valid);
+    }
+
+    @Test
+    public void acceptsPreviouslyDeliveredItemWithoutHistoricTimestamp() {
+        String previous = receipt(1, 1, "Neda", "data:image/png;base64,abc")
+                .replace("\\"at\\":\\"2026-01-01T10:00:00Z\\",\\"method\\":\\"android-mlkit\\"",
+                         "\\"at\\":\\"\\",\\"method\\":\\"previous-receipt\\"");
+        ReceiptValidator.Validation result = ReceiptValidator.validate(previous);
+        assertTrue(result.valid);
+        assertFalse(result.partial);
+    }
+    }
+}
