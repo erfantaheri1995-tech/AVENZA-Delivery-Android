@@ -63,6 +63,11 @@ public final class DeliveryWebView extends WebView {
         loadDataWithBaseURL(BASE_URL, securedHtml, "text/html", StandardCharsets.UTF_8.name(), null);
     }
 
+    public void previewQr(String rawValue, ValueCallback<String> callback) {
+        evaluateJavascript("window.AVENZA_ANDROID_PREVIEW ? JSON.stringify(window.AVENZA_ANDROID_PREVIEW("
+                + org.json.JSONObject.quote(rawValue) + ")) : JSON.stringify({found:false});", callback);
+    }
+
     public void deliverQr(String rawValue, ValueCallback<String> callback) {
         evaluateJavascript("window.AVENZA_ANDROID_SCAN ? window.AVENZA_ANDROID_SCAN("
                 + org.json.JSONObject.quote(rawValue) + ") : 'rejected';", callback);
@@ -99,6 +104,12 @@ public final class DeliveryWebView extends WebView {
                 + "var valid=missing.length===0;"
                 + "document.querySelectorAll('.camera-actions,#video,#cameraInfo').forEach(function(el){el.style.display='none';});"
                 + "try{AndroidDeliveryBridge.orderReady(JSON.stringify({valid:valid,total:itemCount,missing:missing}));}catch(e){}"
+                + "window.AVENZA_ANDROID_PREVIEW=function(raw){"
+                + "try{if(!valid)return {found:false,invalidOrder:true};"
+                + "var item=findCode(raw);if(!item)return {found:false};"
+                + "var prior=!!(item.already_delivered||(typeof delivered!=='undefined'&&delivered&&delivered[item.id]));"
+                + "return {found:true,alreadyDelivered:prior,id:String(item.id||''),title:String(item.title||''),size:String(item.size||''),frame:String(item.frame||''),color:String(item.color||''),thick:String(item.thick||''),seq:String(item.seq||''),qty:String(item.qty||''),sheet:String(item.sheet||'')};"
+                + "}catch(e){return {found:false,error:true};}};"
                 + "window.AVENZA_ANDROID_SCAN=function(raw){"
                 + "try{if(!valid){AndroidDeliveryBridge.scanFeedback('فایل سفارش ساختار معتبر ندارد.',false);return 'rejected';}"
                 + "var result=processScan(raw,'android-mlkit');"
