@@ -26,6 +26,7 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.annotation.OptIn;
 import androidx.camera.camera2.interop.Camera2CameraControl;
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop;
 import androidx.camera.camera2.interop.CaptureRequestOptions;
 import androidx.camera.core.Camera;
 import androidx.camera.core.CameraSelector;
@@ -51,7 +52,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-@OptIn(markerClass = ExperimentalGetImage.class)
+@OptIn(markerClass = {ExperimentalGetImage.class, ExperimentalCamera2Interop.class})
 public final class ScannerActivity extends AppCompatActivity {
     public static final String EXTRA_RAW_QR = "com.avanza.delivery.RAW_QR";
 
